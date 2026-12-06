@@ -30,7 +30,7 @@ describe('packaged Service Admin active Broker lockout recovery', () => {
     cy.request({
       method: 'POST',
       url: '/api/services/%40secretsbroker/start',
-      body: { confirm: false },
+      body: { confirm: true },
       timeout: 120_000,
     })
       .its('status')

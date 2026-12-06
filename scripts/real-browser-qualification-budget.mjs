@@ -347,7 +347,7 @@ export function managedServiceStartMutationRequestOptions(url) {
   return {
     method: 'POST',
     url,
-    body: { confirm: false },
+    body: { confirm: true },
     failOnStatusCode: true,
     retryOnNetworkFailure: false,
     retryOnStatusCodeFailure: false,
