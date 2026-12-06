@@ -113,16 +113,19 @@
   "pnpm": {
     "overrides": {
       "js-yaml": "4.3.2",
-      "smol-toml": "1.7.1",
+      "smol-toml": "1.9.1",
       "immutable": "5.1.8",
-      "dompurify": "3.4.17",
+      "dompurify": "3.5.1",
       "follow-redirects": "1.16.2",
       "joi": "18.3.1",
       "seroval": "1.6.11",
       "zod": "4.6.7",
       "systeminformation": "5.33.16",
       "undici": "8.12.2",
-      "brace-expansion@2": "2.1.7"
+      "brace-expansion@2": "2.1.7",
+      "cross-spawn@7": "7.1.2",
+      "ws@7": "7.5.14",
+      "qs@6": "6.17.1"
     }
   }
 }
