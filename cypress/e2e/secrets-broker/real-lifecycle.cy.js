@@ -953,7 +953,7 @@ describe('packaged Service Admin with real Core and Secrets Broker', () => {
     cy.request({
       method: 'POST',
       url: '/api/services/sample-service/start',
-      body: { confirm: false },
+      body: { confirm: true },
       timeout: 120_000,
     }).its('status').should('equal', 200)
     waitForManagedServiceReadiness('sample-service')
@@ -2005,7 +2005,7 @@ describe('packaged Service Admin with real Core and Secrets Broker', () => {
       cy.request({
         method: 'POST',
         url: '/api/services/%40secretsbroker/start',
-        body: { confirm: false },
+        body: { confirm: true },
         failOnStatusCode: false,
         timeout: 120_000,
       })
@@ -2037,7 +2037,7 @@ describe('packaged Service Admin with real Core and Secrets Broker', () => {
       cy.request({
         method: 'POST',
         url: '/api/services/%40secretsbroker/start',
-        body: { confirm: false },
+        body: { confirm: true },
         timeout: 120_000,
       })
         .its('status')

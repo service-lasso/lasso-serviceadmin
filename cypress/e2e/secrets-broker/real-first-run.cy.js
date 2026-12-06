@@ -82,7 +82,7 @@ describe('packaged Service Admin first-run Secrets Broker enrollment', () => {
     cy.request({
       method: 'POST',
       url: '/api/services/sample-service/start',
-      body: { confirm: false },
+      body: { confirm: true },
       timeout: 180_000,
     }).then(({ status, body }) => {
       expect(status).to.equal(200)
