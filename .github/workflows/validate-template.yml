@@ -32,7 +32,7 @@ jobs:
             archive_name: service-lasso-harness-linux-amd64.tar.gz
             archive_sha256: 71d59667a82bd4d9a0221b5e822ec722052b96f2168d1b4d7bce5bfce8540cb5
             extracted_dir: service-lasso-harness-linux-amd64
-          - os: macos-14
+          - os: macos-15
             platform: darwin
             archive_name: service-lasso-harness-darwin-arm64.tar.gz
             archive_sha256: 8f9c69057b4eb26902c8e69da7c183fafffc7382f90688b8566769267704673c
