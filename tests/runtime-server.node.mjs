@@ -215,7 +215,7 @@ test('bounded provider, metadata, and execute network waits retain exact source 
     {
       method: 'POST',
       url: '/api/services/broker/start',
-      body: { confirm: false },
+      body: { confirm: true },
       failOnStatusCode: true,
       retryOnNetworkFailure: false,
       retryOnStatusCodeFailure: false,

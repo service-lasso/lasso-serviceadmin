@@ -52,7 +52,15 @@ import {
 import { readHeldJsonFile, readHeldRegularFile } from './held-receipt-reader.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// The published Core product root holds the extracted archive. The harness
+// source root is a real Core git checkout and is the only source that can
+// provide the runner fixture, source identity and native receipt assets.
 const coreRoot = requiredPath('SERVICE_LASSO_TEST_CORE_ROOT')
+const coreSourceRoot =
+  optionalPath('SERVICE_LASSO_TEST_CORE_SOURCE_ROOT') ??
+  (process.env.GITHUB_WORKSPACE?.trim()
+    ? path.resolve(process.env.GITHUB_WORKSPACE)
+    : coreRoot)
 const brokerBinary = requiredPath('SERVICE_LASSO_TEST_BROKER_BINARY')
 const platform = process.platform
 const committedRotationCandidate =
@@ -96,16 +104,16 @@ const adminRoot = path.resolve(
     path.join(root, 'output', 'package', `@serviceadmin-${platform}`)
 )
 const runnerPath = path.join(
-  coreRoot,
+  coreSourceRoot,
   'tests',
   'fixtures',
   'real-admin-browser-runner.mjs'
 )
 const coreSource = {
-  head: execFileSync('git', ['-C', coreRoot, 'rev-parse', 'HEAD'], {
+  head: execFileSync('git', ['-C', coreSourceRoot, 'rev-parse', 'HEAD'], {
     encoding: 'utf8',
   }).trim(),
-  tree: execFileSync('git', ['-C', coreRoot, 'rev-parse', 'HEAD^{tree}'], {
+  tree: execFileSync('git', ['-C', coreSourceRoot, 'rev-parse', 'HEAD^{tree}'], {
     encoding: 'utf8',
   }).trim(),
 }
@@ -149,6 +157,11 @@ function requiredPath(name) {
   const value = process.env[name]?.trim()
   if (!value) throw new Error(`${name} is required.`)
   return path.resolve(value)
+}
+
+function optionalPath(name) {
+  const value = process.env[name]?.trim()
+  return value ? path.resolve(value) : null
 }
 
 async function requireFile(filePath, label) {
@@ -597,7 +610,8 @@ function observedParentPid(pid) {
   }
 }
 
-await requireDirectory(coreRoot, 'Core root')
+await requireDirectory(coreRoot, 'Core product root')
+await requireDirectory(coreSourceRoot, 'Core source root')
 await requireDirectory(adminRoot, 'Packaged Admin root')
 await requireFile(brokerBinary, 'Broker binary')
 await requireFile(runnerPath, 'Core browser runner')
@@ -672,7 +686,7 @@ const coreReceiptAssets = Object.fromEntries(
       'tests/fixtures/real-admin-browser-shutdown.mjs',
       'tests/fixtures/real-admin-browser-rollback.mjs',
     ].map(async (literalPath) => {
-      const filePath = path.join(coreRoot, ...literalPath.split('/'))
+      const filePath = path.join(coreSourceRoot, ...literalPath.split('/'))
       const info = await lstat(filePath)
       if (!info.isFile() || info.isSymbolicLink() || info.size < 1) {
         throw new Error('Expected Core native runner asset was unavailable.')
@@ -698,6 +712,7 @@ const ownedProcessObserver = path.join(
 
 let runFailure
 let runFailurePresent = false
+let runFailureCategory = 'unknown'
 let finalCustodyWriteFailure
 let finalCustodyWriteFailurePresent = false
 let finalCustodyDiagnosticFailure
@@ -708,10 +723,11 @@ function retainFinalCustodyDiagnosticFailure(error) {
     finalCustodyDiagnosticFailurePresent = true
   }
 }
-function retainRunFailure(error) {
+function retainRunFailure(error, category = 'unknown') {
   if (!runFailurePresent) {
     runFailure = error
     runFailurePresent = true
+    runFailureCategory = category
   }
 }
 // Parent channels are owned before any child birth or parent publication.
@@ -723,7 +739,7 @@ const parentOutputChannels = new Map()
 let parentOutputDeadline
 function retainParentOutputFailure(error, diagnosticFailure) {
   parentOutputFailures.push(error)
-  retainRunFailure(error)
+  retainRunFailure(error, 'output_channel')
   if (diagnosticFailure) diagnosticFailure(error)
   process.exitCode = 1
 }
@@ -839,7 +855,7 @@ ownParentOutputChannel(process.stderr)
 
 try {
   const runner = spawn(process.execPath, [runnerPath], {
-    cwd: coreRoot,
+    cwd: coreSourceRoot,
     env: nestedCoreRunnerEnvironment(process.env, {
       SERVICE_LASSO_TEST_BROKER_BINARY: brokerBinary,
       SERVICE_LASSO_TEST_ADMIN_ROOT: adminRoot,
@@ -932,22 +948,37 @@ try {
   let controlledProviderFaultVerified = false
   let finalQualificationFailureDiagnostic
   try {
-    ready = await waitForReady(runner)
+    try {
+      ready = await waitForReady(runner)
+    } catch (error) {
+      const runnerCode =
+        typeof runner.safeDiagnosticCode === 'string' &&
+        /^[a-z0-9_]{1,64}$/u.test(runner.safeDiagnosticCode)
+          ? runner.safeDiagnosticCode
+          : null
+      retainRunFailure(error, runnerCode ? `runner_ready_${runnerCode}`.slice(0, 64) : 'runner_ready')
+      throw error
+    }
     if (!['darwin', 'linux', 'win32'].includes(ready.platform)) {
       throw new Error('Real browser runtime returned an invalid platform.')
     }
-    runtimeInputs = await parseRuntimeInputs(ready, {
-      source: coreSource,
-      assets: coreReceiptAssets,
-      observedRunner: {
-        pid: runner.pid,
-        parentPid: coreRunnerOwner.parentPid,
-        nativeIdentity: {
-          size: (await lstat(process.execPath)).size,
-          sha256: `sha256:${await sha256File(process.execPath)}`,
+    try {
+      runtimeInputs = await parseRuntimeInputs(ready, {
+        source: coreSource,
+        assets: coreReceiptAssets,
+        observedRunner: {
+          pid: runner.pid,
+          parentPid: coreRunnerOwner.parentPid,
+          nativeIdentity: {
+            size: (await lstat(process.execPath)).size,
+            sha256: `sha256:${await sha256File(process.execPath)}`,
+          },
         },
-      },
-    })
+      })
+    } catch (error) {
+      retainRunFailure(error, 'runtime_inputs')
+      throw error
+    }
     const adminUrl = new URL(ready.adminUrl)
     const controlUrl = new URL(ready.controlUrl)
     if (
@@ -1038,20 +1069,25 @@ try {
       rollbackProcessVerified = true
     }
     if (cypressSucceeded) {
-      auditEventCount = await verifyBrokerAudit(runtimeInputs)
+      try {
+        auditEventCount = await verifyBrokerAudit(runtimeInputs)
+      } catch (error) {
+        retainRunFailure(error, 'broker_audit')
+        throw error
+      }
     }
   } catch (error) {
-    retainRunFailure(error)
+    retainRunFailure(error, 'cypress')
   } finally {
     if (cypress?.exitCode === null) {
-      retainRunFailure(new Error('Cypress did not close at its qualification deadline.'))
+      retainRunFailure(new Error('Cypress did not close at its qualification deadline.'), 'cypress')
     }
     if (cypressOutput && !cypressOutputChecked) {
       try {
         cypressOutputChecked = true
         publishSafeChildOutput(cypressOutput)
       } catch (error) {
-        retainRunFailure(error)
+        retainRunFailure(error, 'cypress_output')
       }
     }
     if (runtimeInputs) {
@@ -1062,13 +1098,13 @@ try {
           { requireComplete: cypressSucceeded }
         )
       } catch (error) {
-        retainRunFailure(error)
+        retainRunFailure(error, 'no_leak')
       }
     }
     if (stderrBytes > 1_048_576) {
       retainRunFailure(new Error(
         'Real browser runtime diagnostic output exceeded its bound.'
-      ))
+      ), 'stderr_bound')
     }
     try {
       if (qualificationFailureKind && ready) {
@@ -1092,20 +1128,20 @@ try {
         writeParentOutput(process.stderr, `${JSON.stringify(finalQualificationFailureDiagnostic)}\n`)
       }
     } catch (error) {
-      retainRunFailure(error)
+      retainRunFailure(error, 'failure_diagnostic')
     }
     try {
       await closeSuccessfulCoreRunner(runner, coreRunnerOwner, (deadline) => {
         parentOutputDeadline = deadline
       })
     } catch (error) {
-      retainRunFailure(error)
+      retainRunFailure(error, 'runner_close')
     }
     if (runtimeInputs) {
       try {
         await verifyClosureReceipt(runtimeInputs, coreSource)
       } catch (error) {
-        retainRunFailure(error)
+        retainRunFailure(error, 'closure_receipt')
       }
     }
   }
@@ -1118,7 +1154,7 @@ try {
       nestedExpectedSources
     )
   } catch (error) {
-    retainRunFailure(error)
+    retainRunFailure(error, 'process_custody')
   }
   const nestedClosureVerified = hasClosedOwnedProcessCustody(nestedOwners)
   await settleParentOutput()
@@ -1193,7 +1229,7 @@ try {
     // Retain both exact values privately, without inspecting or mutating them.
     finalCustodyWriteFailure = error
     finalCustodyWriteFailurePresent = true
-    retainRunFailure(error)
+    retainRunFailure(error, 'final_custody')
     try {
       // Delivery depends on the existing captured stderr channel. No private
       // payload, arbitrary getters, coercion, paths or error text enter this record.
@@ -1349,7 +1385,7 @@ try {
   retainRunFailure(error)
   process.exitCode = 1
   writeParentOutput(process.stderr,
-    '{"schema":"service-lasso.real-browser-verifier-failure.v1","state":"unverified"}\n'
+    `${JSON.stringify({ schema: 'service-lasso.real-browser-verifier-failure.v1', state: 'unverified', category: runFailureCategory })}\n`
   )
   await settleParentOutput()
 }
