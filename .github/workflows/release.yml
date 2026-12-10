@@ -104,7 +104,7 @@ jobs:
             platform: linux
             artifact: output/release/@serviceadmin-linux.tar.gz
             sbom: output/release/serviceadmin-linux.cdx.json
-          - os: macos-14
+          - os: macos-15
             platform: darwin
             artifact: output/release/@serviceadmin-darwin.tar.gz
             sbom: output/release/serviceadmin-darwin.cdx.json

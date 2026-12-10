@@ -525,7 +525,7 @@ test('bounded provider, metadata, and execute network waits retain exact source 
   // comment elsewhere in the workflow. This is still a source candidate.
   for (const checkoutBinding of [
     'repository: service-lasso/service-lasso',
-    'ref: 611f8cdd2f684e8e466d32009cf4af410225c2ec',
+    'ref: d2a6be0c4a7db56da0f8fca753fbbe204ca81cf5',
     'path: qualification/core',
   ]) {
     assert.equal(coreCheckoutSource.split(checkoutBinding).length - 1, 1)
