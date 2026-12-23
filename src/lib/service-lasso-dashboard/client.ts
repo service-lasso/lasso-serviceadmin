@@ -386,12 +386,29 @@ function buildInboxQueryString(query: InboxQuery = {}) {
   return queryString ? `?${queryString}` : ''
 }
 
+// Optional API overrides may name a different origin. Keep local sessions
+// confined to this tab's proxy, including on redirects.
+function requestInbox(pathname: string, init?: RequestInit) {
+  const url = buildApiUrl(pathname)
+  if (new URL(url, window.location.href).origin !== window.location.origin) {
+    return fetch(url, init)
+  }
+  return fetch(
+    url,
+    withLocalOperatorRequestInit({
+      ...init,
+      mode: 'same-origin',
+      redirect: 'error',
+    })
+  )
+}
+
 async function fetchRuntimeInbox(
   query: InboxQuery = {}
 ): Promise<InboxListResult> {
   try {
     const pathname = `/api/operator/inbox${buildInboxQueryString(query)}`
-    const response = await fetch(buildApiUrl(pathname))
+    const response = await requestInbox(pathname)
     const contentType = response.headers.get('content-type') ?? ''
 
     if (response.status === 404) {
@@ -427,7 +444,7 @@ async function fetchRuntimeInbox(
 
 async function fetchRuntimeInboxCounts(): Promise<InboxCountsResult> {
   try {
-    const response = await fetch(buildApiUrl('/api/operator/inbox/counts'))
+    const response = await requestInbox('/api/operator/inbox/counts')
     const contentType = response.headers.get('content-type') ?? ''
 
     if (response.status === 404) {
@@ -464,7 +481,7 @@ async function mutateRuntimeInbox(
   body: Record<string, unknown>
 ): Promise<InboxListResult> {
   try {
-    const response = await fetch(buildApiUrl(pathname), {
+    const response = await requestInbox(pathname, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
