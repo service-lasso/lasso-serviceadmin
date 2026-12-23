@@ -30,3 +30,21 @@ npm run test:releases:real-browser
 ```
 
 This Linux network test compiles Admin, serves its shipped backend, and drives Chromium through release check, cancel, and confirmed installation. It downloads real immutable release artifacts, verifies the selected executable through Core, and awaits owned shutdown. The receipt records the exact Admin and Core revisions. Keep the evidence directory private. Existing ordinary UI fixture suites have their own command.
+
+### Native session development profile
+
+For a Rust gateway on a private IPv4 loopback origin, set
+`SERVICE_LASSO_NATIVE_SESSIONS=1` on the Admin process and supply
+`SERVICE_LASSO_RUNTIME_API_BASE_URL` with the gateway origin. Bind Admin
+to 127.0.0.1 and use that exact address in a modern browser. This profile
+requires same-origin browser fetch metadata and a matching Origin header
+for writes. The gateway authenticates the session on each request.
+Keep the profile disabled for protected ingress and the default runtime.
+
+Run `node --test tests/runtime-server.node.mjs` for the proxy contract.
+With Chromium installed for this checkout's Playwright, run
+`node tests/native-browser.mjs /absolute/path/to/rust/api/target/debug`
+against the Core acceptance build on Linux. It creates disposable services,
+logs in through the proxy and verifies observer denial, logout and restart.
+This transport check uses a minimal page. Core #2289 separately tracks
+the full catalog Admin UI, including first-run readiness.
