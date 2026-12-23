@@ -740,9 +740,37 @@ export function createSourceAdmissionDiagnosticWriter({ enabled = false, onFailu
     retire() { retiring = true; settleRetirement(); return retired },
   }
 }
+// Only the explicit Rust session profile accepts a browser credential.
+// Never translate a loopback connection into a role or a stored credential.
+function nativeSessionHeaders(request, target, origin) {
+  const {headers, socket} = request
+  const host = '127.0.0.1:' + socket.localPort
+  const session = headers['x-service-lasso-admin-token']
+  if (target.origin !== origin || socket.localAddress !== '127.0.0.1' ||
+      socket.remoteAddress !== '127.0.0.1' || headers.host !== host ||
+      headers['sec-fetch-site'] !== 'same-origin' ||
+      (headers.origin !== undefined && headers.origin !== 'http://' + host) ||
+      (!['GET', 'HEAD'].includes(request.method) && headers.origin !== 'http://' + host) ||
+      headers.authorization !== undefined ||
+      TRAEFIK_IDENTITY_HEADERS.some(name => headers[name] !== undefined) ||
+      (session !== undefined && !/^[0-9a-f]{64}$/.test(session))) {
+    throw new TrustedIngressProxyError('invalid_native_session_context')
+  }
+  const forwarded = resolvePackagedProxyHeaders(request)
+  if (session !== undefined) forwarded.set('x-service-lasso-admin-token', session)
+  return forwarded
+}
+
 export function createServiceAdminServer(options = {}) {
   const distDir = path.resolve(options.distDir ?? path.join(packageRoot, 'dist'))
   const runtimeApiBaseUrl = requiredLoopbackUrl(options.runtimeApiBaseUrl)
+  const nativeSessions = options.nativeSessions === true
+  if (nativeSessions && new URL(runtimeApiBaseUrl).hostname !== '127.0.0.1') {
+    throw new Error('Native sessions require an IPv4 loopback Core.')
+  }
+  const proxyHeaders = (request, target) => nativeSessions
+    ? nativeSessionHeaders(request, target, runtimeApiBaseUrl)
+    : resolvePackagedProxyHeaders(request)
   const rotationProxyLifecycleDiagnostics =
     options.rotationProxyLifecycleDiagnostics === true
   // Per-server availability ownership, retained until actual HTTP closure.
@@ -817,8 +845,8 @@ export function createServiceAdminServer(options = {}) {
         })
         try {
           if (!ownsCapacity) throw new SourceProxyError(503, 'service_admin_source_admission_busy')
-          const headers = resolvePackagedProxyHeaders(request)
           const target = new URL(request.url, runtimeApiBaseUrl)
+          const headers = proxyHeaders(request, target)
           await proxySourceAdmission(request, response, target, headers, sourcePolicy, requestStartedAt, downstreamClosed, fixtureSender && ((socket) => {
             try {
               if (++senderRecords > 32) throw new Error('FIXTURE_SENDER_NATIVE')
@@ -912,7 +940,7 @@ export function createServiceAdminServer(options = {}) {
         }
         const upstream = await fetch(targetUrl, {
           method,
-          headers: resolvePackagedProxyHeaders(request),
+          headers: proxyHeaders(request, targetUrl),
           body,
           redirect: 'manual',
           signal: bodyLease?.controller.signal ?? AbortSignal.timeout(
@@ -1036,7 +1064,10 @@ export async function startServiceAdminServer(options = {}) {
   const sourceAdmissionLifecycleDiagnostics = options.sourceAdmissionLifecycleDiagnostics ?? process.env.SERVICE_LASSO_TEST_SOURCE_PROXY_LIFETIME === '1'
   const sourceAdmissionFixtureSender = sourceAdmissionLifecycleDiagnostics && process.env.SERVICE_LASSO_TEST_SENDER_ARTIFACT_ROOT
     ? await loadSourceAdmissionFixtureSender() : undefined
+  const nativeSessions = options.nativeSessions ?? (process.env.SERVICE_LASSO_NATIVE_SESSIONS === '1')
+  if (nativeSessions && host !== '127.0.0.1') throw new Error('Native sessions require IPv4 loopback Admin.')
   const server = createServiceAdminServer({
+    nativeSessions,
     distDir: options.distDir,
     runtimeApiBaseUrl,
     rotationProxyLifecycleDiagnostics:
