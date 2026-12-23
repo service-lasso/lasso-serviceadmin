@@ -105,3 +105,24 @@ export function withLocalOperatorRequestInit(
     credentials: init.credentials ?? 'same-origin',
   }
 }
+
+/** Clear tab access immediately, even if Core is unavailable. */
+export async function signOutLocalOperator(): Promise<boolean> {
+  const session = readLocalOperatorSession()
+  clearLocalOperatorSession()
+  clearLocalRootBreakGlass()
+  if (!session) return true
+  try {
+    const response = await fetch('/api/runtime/auth/logout', {
+      method: 'POST',
+      mode: 'same-origin',
+      redirect: 'error',
+      cache: 'no-store',
+      headers: { [LOCAL_ADMIN_TOKEN_HEADER]: session },
+      signal: AbortSignal.timeout(5000),
+    })
+    return response.ok || response.status === 401
+  } catch {
+    return false
+  }
+}

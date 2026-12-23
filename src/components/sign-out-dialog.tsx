@@ -1,5 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useLocation } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
+import { signOutLocalOperator } from '@/lib/service-lasso-dashboard/local-operator-session'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 
 interface SignOutDialogProps {
@@ -12,8 +15,15 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
   const location = useLocation()
   const { auth } = useAuthStore()
 
-  const handleSignOut = () => {
+  const queryClient = useQueryClient()
+  const handleSignOut = async () => {
+    const revoked = signOutLocalOperator()
     auth.reset()
+    queryClient.clear()
+    if (!(await revoked))
+      toast.warning(
+        'Signed out of this tab. Core could not confirm session revocation.'
+      )
     // Preserve current location for redirect after sign-in
     const currentPath = location.href
     navigate({
