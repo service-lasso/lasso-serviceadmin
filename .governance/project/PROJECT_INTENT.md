@@ -69,3 +69,7 @@ Development PRU-1 through PRU-5 in SPEC-758 adds explicit Core-backed release ch
 # Actual pinned release browser journey (#760)
 
 Development PRB-1..5 in SPEC-760 proves the actual Service Admin release check, cancellation, confirmed install and executable launch against a full disposable real Core default stack. This opt-in network proof owns its roots/processes and preserves user instances.
+
+# Admin trust inventories (#791)
+
+Use the separate Core certificate and service trust inventories and retain publisher identity for revocation, as specified by SPEC-791 TI-1 through TI-3. This bounded correction preserves legacy fallback and existing mutation contracts.

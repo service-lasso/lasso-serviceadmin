@@ -38,8 +38,9 @@ import {
 import {
   approveStubServiceTrust,
   fetchStubTrustCertificates,
-  parseLegacyCertificatesPayload,
+  parseOperatorCertificatesPayload,
   parseTrustCertificatesPayload,
+  parseTrustServicesPayload,
   revokeStubPublisherTrust,
   updateStubServiceInsecurePolicy,
 } from './trust'
@@ -459,7 +460,7 @@ export async function fetchTrustCertificates(): Promise<TrustCertificatesSnapsho
   const primary = await requestTrustEndpoint(primaryPath)
 
   if (primary.status === 404 || primary.status === 501) {
-    const legacyPath = '/api/v1/certificates'
+    const legacyPath = '/api/operator/v2/certificates'
     const fallbackReason = `Trust API ${primaryPath} is unavailable on this Core version (HTTP ${primary.status}); showing legacy ${legacyPath} data. Service approval status may be incomplete.`
     const legacy = await requestTrustEndpoint(legacyPath)
 
@@ -474,7 +475,7 @@ export async function fetchTrustCertificates(): Promise<TrustCertificatesSnapsho
       legacy,
       'Service Lasso legacy certificates API'
     )
-    return parseLegacyCertificatesPayload(payload, { fallbackReason })
+    return parseOperatorCertificatesPayload(payload, fallbackReason)
   }
 
   if (!primary.ok) {
@@ -485,7 +486,18 @@ export async function fetchTrustCertificates(): Promise<TrustCertificatesSnapsho
   }
 
   const payload = await readTrustJson(primary, 'Service Lasso trust API')
-  return parseTrustCertificatesPayload(payload)
+  const snapshot = parseTrustCertificatesPayload(payload)
+  const services = await requestTrustEndpoint('/api/v1/trust/services')
+  if (!services.ok) {
+    const suffix = await readTrustErrorSuffix(services)
+    throw new Error(
+      `Service Lasso trust services API returned ${services.status}${suffix}`
+    )
+  }
+  snapshot.serviceApprovals = parseTrustServicesPayload(
+    await readTrustJson(services, 'Service Lasso trust services API')
+  )
+  return snapshot
 }
 
 export async function approveServiceTrust(
@@ -498,7 +510,12 @@ export async function approveServiceTrust(
 
   return mutateTrustEndpoint(
     `/api/v1/trust/services/${encodeURIComponent(serviceId)}/approve`,
-    payload ?? {},
+    payload
+      ? {
+          publisherId: payload.publisherId,
+          fingerprint: payload.fingerprintSha256,
+        }
+      : {},
     'Service Lasso service trust approval API'
   )
 }

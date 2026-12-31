@@ -218,16 +218,11 @@ function makeSnapshot(): TrustCertificatesSnapshot {
 
 function legacyCertificatePayload() {
   return {
-    certificates: [
-      {
-        id: 'legacy-core-cert',
-        name: 'Legacy Core Publisher Cert',
-        fingerprint: fingerprint('9'),
-        scope: ['services/*'],
-        expiresAt: isoAt(120),
-        status: 'active',
-      },
-    ],
+    data: {
+      rows: [
+        { kind: 'authority', status: 'valid', days: 42, algorithm: 'RSA' },
+      ],
+    },
   }
 }
 
@@ -241,10 +236,14 @@ function installFetchMock() {
         if (legacyMode) {
           return jsonResponse({ message: 'not found' }, 404)
         }
-        return jsonResponse(state)
+        return jsonResponse({ certificates: state.certificates })
       }
 
-      if (url.includes('/api/v1/certificates')) {
+      if (url.endsWith('/api/v1/trust/services') && method === 'GET') {
+        return jsonResponse({ services: state.serviceApprovals })
+      }
+
+      if (url.includes('/api/operator/v2/certificates')) {
         if (legacyMode) {
           return jsonResponse(legacyCertificatePayload())
         }
@@ -269,12 +268,12 @@ function installFetchMock() {
         if (record) {
           const body = JSON.parse(String(init?.body ?? '{}')) as {
             publisherId?: string
-            fingerprintSha256?: string
+            fingerprint?: string
           }
           record.status = 'approved'
           if (body.publisherId) record.publisherId = body.publisherId
-          if (body.fingerprintSha256) {
-            record.fingerprintSha256 = body.fingerprintSha256
+          if (body.fingerprint) {
+            record.fingerprintSha256 = body.fingerprint
           }
         }
         return jsonResponse({ ok: true })
@@ -402,6 +401,32 @@ describe('Trust & Certificates page', () => {
     expect(screen.getByText('Vault TLS Root CA')).toBeVisible()
   })
 
+  it('does not approve when the displayed publisher fingerprint is unavailable', async () => {
+    state.serviceApprovals[1].fingerprintSha256 = undefined
+    const user = userEvent.setup()
+    await renderRoute('/trust', { stubData: false })
+    await screen.findByText('Echo Service')
+    await user.click(
+      screen.getByRole('button', { name: 'Approve Echo Service' })
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Approve service' })
+    )
+    expect(
+      await screen.findByText(
+        /Publisher identity or fingerprint is unavailable/
+      )
+    ).toBeVisible()
+    expect(
+      request.mock.calls.some(
+        ([url, init]) =>
+          String(url).includes('/echo-service/approve') &&
+          init?.method === 'POST'
+      )
+    ).toBe(false)
+  })
+
   it('approves a pending service after confirmation and updates its state', async () => {
     const user = userEvent.setup()
     await renderRoute('/trust', { stubData: false })
@@ -432,7 +457,7 @@ describe('Trust & Certificates page', () => {
       expect(approveCall).toBeDefined()
       expect(JSON.parse(String(approveCall?.[1]?.body))).toMatchObject({
         publisherId: 'acme-analytics',
-        fingerprintSha256: fingerprint('b'),
+        fingerprint: fingerprint('b'),
       })
     })
 
@@ -563,10 +588,10 @@ describe('Trust & Certificates page', () => {
     expect(
       screen.getByText(/\/api\/v1\/trust\/certificates is unavailable/i)
     ).toBeVisible()
-    expect(screen.getByText('Legacy Core Publisher Cert')).toBeVisible()
+    expect(screen.getByText(/authority — valid — 42 days — RSA/)).toBeVisible()
     expect(
       request.mock.calls.some(([url]) =>
-        String(url).includes('/api/v1/certificates')
+        String(url).includes('/api/operator/v2/certificates')
       )
     ).toBe(true)
   })

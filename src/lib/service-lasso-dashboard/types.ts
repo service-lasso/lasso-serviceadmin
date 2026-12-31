@@ -197,7 +197,15 @@ export type ServiceTrustApprovalRecord = {
   insecureUpdatedAt?: string
 }
 
+export type LegacyPublicCertificate = {
+  kind: string
+  status: string
+  days: number | null
+  algorithm: string | null
+}
+
 export type TrustCertificatesSnapshot = {
+  legacyPublicCertificates?: LegacyPublicCertificate[]
   certificates: TrustCertificateRecord[]
   serviceApprovals: ServiceTrustApprovalRecord[]
   fallbackUsed: boolean

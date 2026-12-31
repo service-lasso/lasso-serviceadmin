@@ -101,6 +101,13 @@ export function Trust() {
   const confirmApprove = async () => {
     const target = approveTarget
     if (!target) return
+    if (!target.publisherId || !target.fingerprintSha256) {
+      setApproveTarget(null)
+      setMutationError(
+        'Publisher identity or fingerprint is unavailable. Trust was not changed.'
+      )
+      return
+    }
     setMutationError(null)
     try {
       await approveMutation.mutateAsync({
@@ -268,16 +275,36 @@ export function Trust() {
                 <AlertTitle>Legacy certificates API in use</AlertTitle>
                 <AlertDescription>
                   {trustQuery.data.fallbackReason ??
-                    'Core does not expose /api/v1/trust/certificates; showing legacy /api/v1/certificates data.'}
+                    'Core does not expose /api/v1/trust/certificates; showing legacy /api/operator/v2/certificates data.'}
                 </AlertDescription>
               </Alert>
             ) : null}
 
-            <CertificatesSection
-              certificates={trustQuery.data.certificates}
-              pendingPublisherId={pendingPublisherId}
-              onRevoke={openRevokeDialog}
-            />
+            {trustQuery.data.legacyPublicCertificates ? (
+              <section aria-label='Legacy certificate inventory'>
+                <h2>Legacy certificate inventory</h2>
+                {trustQuery.data.legacyPublicCertificates.length === 0 ? (
+                  <p>No certificates reported.</p>
+                ) : (
+                  trustQuery.data.legacyPublicCertificates.map((row, index) => (
+                    <p key={index}>
+                      {row.kind} — {row.status} —{' '}
+                      {row.days === null
+                        ? 'Days unavailable'
+                        : `${row.days} days`}{' '}
+                      — {row.algorithm ?? 'Algorithm unavailable'}
+                    </p>
+                  ))
+                )}
+              </section>
+            ) : null}
+            {!trustQuery.data.fallbackUsed ? (
+              <CertificatesSection
+                certificates={trustQuery.data.certificates}
+                pendingPublisherId={pendingPublisherId}
+                onRevoke={openRevokeDialog}
+              />
+            ) : null}
 
             <ServiceApprovalsSection
               serviceApprovals={trustQuery.data.serviceApprovals}

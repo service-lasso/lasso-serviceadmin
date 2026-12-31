@@ -220,12 +220,9 @@ function normalizeCertificate(
   )
   const status = normalizeCertificateStatus(input, expiryState)
   const finalExpiryState = computeExpiryState(status, remainingDays)
-  const publisherId = readString(
-    input,
-    'publisherId',
-    'publisher_id',
-    'publisher'
-  )
+  const publisherId =
+    readString(input, 'publisherId', 'publisher_id', 'publisher') ??
+    (kind === 'publisher' && source === 'trust_api' ? id : undefined)
   const builtIn =
     readBoolean(input, 'builtIn', 'built_in', 'official', 'pinned') ??
     publisherId === 'service-lasso'
@@ -339,6 +336,7 @@ function normalizeServiceApproval(
   const certificateId = readString(input, 'certificateId', 'certificate_id')
   const fingerprintSha256 = readString(
     input,
+    'certFingerprint',
     'fingerprintSha256',
     'fingerprint_sha256',
     'fingerprint',
@@ -346,6 +344,7 @@ function normalizeServiceApproval(
   )
   const expiresAt = readString(
     input,
+    'certExpiresAt',
     'expiresAt',
     'expires_at',
     'notAfter',
@@ -483,6 +482,58 @@ export function parseTrustCertificatesPayload(
     certificates,
     serviceApprovals,
     fallbackUsed: false,
+  }
+}
+
+export function parseTrustServicesPayload(
+  payload: unknown
+): ServiceTrustApprovalRecord[] {
+  const unwrapped = unwrapPayload(payload)
+  if (!isRecord(unwrapped)) {
+    throw new Error(
+      'Invalid trust services response: expected an object with services.'
+    )
+  }
+  return readApprovalArray(unwrapped, true).map((entry, index) =>
+    normalizeServiceApproval(entry, index)
+  )
+}
+
+export function parseOperatorCertificatesPayload(
+  payload: unknown,
+  fallbackReason: string
+): TrustCertificatesSnapshot {
+  const root =
+    isRecord(payload) && isRecord(payload.data) ? payload.data : payload
+  if (!isRecord(root) || !Array.isArray(root.rows))
+    throw new Error(
+      'Invalid operator certificates response: rows must be an array.'
+    )
+  const rows = root.rows.map((row) => {
+    if (
+      !isRecord(row) ||
+      typeof row.kind !== 'string' ||
+      typeof row.status !== 'string' ||
+      !(
+        row.days === null ||
+        (typeof row.days === 'number' && Number.isFinite(row.days))
+      ) ||
+      !(row.algorithm === null || typeof row.algorithm === 'string')
+    )
+      throw new Error('Invalid operator certificates response: malformed row.')
+    return {
+      kind: row.kind,
+      status: row.status,
+      days: row.days as number | null,
+      algorithm: row.algorithm as string | null,
+    }
+  })
+  return {
+    certificates: [],
+    serviceApprovals: [],
+    legacyPublicCertificates: rows,
+    fallbackUsed: true,
+    fallbackReason,
   }
 }
 

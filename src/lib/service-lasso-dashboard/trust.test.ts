@@ -11,6 +11,7 @@ import {
   createTrustCertificatesStubSnapshot,
   formatTruncatedFingerprint,
   parseLegacyCertificatesPayload,
+  parseOperatorCertificatesPayload,
   parseTrustCertificatesPayload,
   resetTrustStubStateForTests,
 } from './trust'
@@ -198,15 +199,16 @@ describe('trust certificate helpers', () => {
         .mockResolvedValueOnce(jsonResponse({ message: 'missing' }, status))
         .mockResolvedValueOnce(
           jsonResponse({
-            certificates: [
-              {
-                id: 'legacy-cert',
-                name: 'Legacy Cert',
-                fingerprint: 'AB'.repeat(32),
-                expiresAt: '2027-12-31T00:00:00.000Z',
-                status: 'active',
-              },
-            ],
+            data: {
+              rows: [
+                {
+                  kind: 'authority',
+                  status: 'valid',
+                  days: 42,
+                  algorithm: 'RSA',
+                },
+              ],
+            },
           })
         )
 
@@ -214,15 +216,87 @@ describe('trust certificate helpers', () => {
 
       expect(snapshot.fallbackUsed).toBe(true)
       expect(snapshot.fallbackReason).toContain('/api/v1/trust/certificates')
-      expect(snapshot.fallbackReason).toContain('/api/v1/certificates')
-      expect(snapshot.certificates[0].source).toBe('legacy_certificates_api')
+      expect(snapshot.fallbackReason).toContain('/api/operator/v2/certificates')
+      expect(snapshot.legacyPublicCertificates).toEqual([
+        { kind: 'authority', status: 'valid', days: 42, algorithm: 'RSA' },
+      ])
       expect(String(fetchMock.mock.calls[0][0])).toContain(
         '/api/v1/trust/certificates'
       )
       expect(String(fetchMock.mock.calls[1][0])).toContain(
-        '/api/v1/certificates'
+        '/api/operator/v2/certificates'
       )
     }
+  })
+
+  it('loads the separate Core inventories and maps Core publisher and service fields', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          certificates: [
+            {
+              id: 'acme',
+              kind: 'publisher',
+              fingerprint: 'ab'.repeat(32),
+              expiresAt: '2028-01-01T00:00:00Z',
+            },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          services: [
+            {
+              serviceId: 'svc',
+              approvalStatus: 'awaiting_approval',
+              publisherId: 'acme',
+              certFingerprint: 'ab'.repeat(32),
+              certExpiresAt: '2028-01-01T00:00:00Z',
+              allowInsecureExecution: false,
+              allowInsecureUpdates: false,
+            },
+          ],
+        })
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const snapshot = await fetchTrustCertificates()
+    expect(snapshot.certificates[0].publisherId).toBe('acme')
+    expect(snapshot.serviceApprovals[0]).toMatchObject({
+      serviceId: 'svc',
+      status: 'awaiting_approval',
+      fingerprintSha256: 'ab'.repeat(32),
+      expiresAt: '2028-01-01T00:00:00Z',
+    })
+    expect(String(fetchMock.mock.calls[1][0])).toContain(
+      '/api/v1/trust/services'
+    )
+  })
+
+  it('accepts an empty v2 public inventory and rejects malformed rows', () => {
+    expect(
+      parseOperatorCertificatesPayload({ data: { rows: [] } }, 'fallback')
+        .legacyPublicCertificates
+    ).toEqual([])
+    expect(() =>
+      parseOperatorCertificatesPayload(
+        { data: { rows: [{ kind: 'leaf' }] } },
+        'fallback'
+      )
+    ).toThrow(/malformed row/)
+  })
+
+  it('surfaces service inventory errors instead of treating them as empty', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse({ certificates: [] }))
+        .mockResolvedValueOnce(jsonResponse({}, 500))
+    )
+    await expect(fetchTrustCertificates()).rejects.toThrow(
+      /trust services API returned 500/
+    )
   })
 
   it('does not swallow non-fallback trust API 500 errors', async () => {
@@ -247,7 +321,7 @@ describe('trust certificate helpers', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(fetchTrustCertificates()).rejects.toThrow(
-      /\/api\/v1\/trust\/certificates returned 404.*\/api\/v1\/certificates returned 403: forbidden/i
+      /\/api\/v1\/trust\/certificates returned 404.*\/api\/operator\/v2\/certificates returned 403: forbidden/i
     )
   })
 
@@ -289,7 +363,7 @@ describe('trust certificate helpers', () => {
       method: 'POST',
       body: JSON.stringify({
         publisherId: 'acme',
-        fingerprintSha256: 'ab'.repeat(32),
+        fingerprint: 'ab'.repeat(32),
       }),
     })
 
