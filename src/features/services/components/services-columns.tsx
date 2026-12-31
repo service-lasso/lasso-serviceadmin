@@ -24,6 +24,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { LongText } from '@/components/long-text'
+import {
+  ServiceApprovalBadge,
+  serviceTrustNeedsAttention,
+} from '@/components/service-approval-status'
 import { ServiceLifecycleActionButton } from '@/components/service-lifecycle-action-button'
 import {
   getServiceRecoveryDescription,
@@ -165,6 +169,14 @@ export const servicesColumns: ColumnDef<DashboardService>[] = [
           <LongText className='max-w-[280px] text-xs text-muted-foreground'>
             {service.note}
           </LongText>
+          {serviceTrustNeedsAttention(service.trust) ? (
+            <ServiceApprovalBadge
+              status={service.trust?.approvalStatus}
+              allowInsecureExecution={service.trust?.allowInsecureExecution}
+              allowInsecureUpdates={service.trust?.allowInsecureUpdates}
+              reason={service.trust?.insecureReason}
+            />
+          ) : null}
         </div>
       )
     },

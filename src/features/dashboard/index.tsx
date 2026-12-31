@@ -43,6 +43,10 @@ import { Main } from '@/components/layout/main'
 import { HeaderActions } from '@/components/page-toolbar'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
+import {
+  ServiceApprovalBadge,
+  serviceTrustNeedsAttention,
+} from '@/components/service-approval-status'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { FavoriteToggle } from '@/features/services/components/favorite-toggle'
 import {
@@ -125,6 +129,7 @@ function ServiceCard({ service }: { service: DashboardService }) {
   }
   const lastStart = formatOperatorInstant(service.runtimeHealth.lastRestartAt)
   const listen = primaryListenPort(service)
+  const trustNeedsAttention = serviceTrustNeedsAttention(service.trust)
 
   return (
     <div
@@ -152,9 +157,23 @@ function ServiceCard({ service }: { service: DashboardService }) {
                 .join(' · ') || 'No last start or listen port'}
             </p>
           </div>
-          <div className='flex items-center gap-2'>
+          <div
+            className={
+              trustNeedsAttention
+                ? 'flex flex-wrap items-center justify-end gap-2'
+                : 'flex items-center gap-2'
+            }
+          >
             <FavoriteToggle service={service} />
             <StatusBadge status={service.status} />
+            {trustNeedsAttention ? (
+              <ServiceApprovalBadge
+                status={service.trust?.approvalStatus}
+                allowInsecureExecution={service.trust?.allowInsecureExecution}
+                allowInsecureUpdates={service.trust?.allowInsecureUpdates}
+                reason={service.trust?.insecureReason}
+              />
+            ) : null}
           </div>
         </div>
         <div className='flex flex-wrap gap-2'>

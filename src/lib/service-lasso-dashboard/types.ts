@@ -141,6 +141,69 @@ export type ServiceAction = {
   }
 }
 
+export type ServiceApprovalStatus =
+  'approved' | 'awaiting_approval' | 'insecure_override' | 'revoked' | 'expired'
+
+export type ServiceTrustSummary = {
+  approvalStatus: ServiceApprovalStatus
+  publisherId?: string
+  publisherName?: string
+  fingerprintSha256?: string
+  expiresAt?: string
+  allowInsecureExecution?: boolean
+  allowInsecureUpdates?: boolean
+  insecureReason?: string
+}
+
+export type TrustCertificateKind =
+  'publisher' | 'vault_tls_ca' | 'vault_tls_leaf'
+
+export type TrustCertificateStatus =
+  'active' | 'disabled' | 'revoked' | 'expired'
+
+export type TrustExpiryState = 'valid' | 'expiring_soon' | 'expired'
+
+export type TrustCertificateRecord = {
+  id: string
+  name: string
+  publisherId?: string
+  keyId?: string
+  kind: TrustCertificateKind
+  fingerprintSha256: string
+  scope: string[]
+  validFrom?: string
+  expiresAt: string
+  remainingDays: number
+  expiryState: TrustExpiryState
+  status: TrustCertificateStatus
+  approvalMethod: string
+  builtIn?: boolean
+  source?: 'trust_api' | 'legacy_certificates_api'
+}
+
+export type ServiceTrustApprovalRecord = {
+  serviceId: string
+  serviceName: string
+  status: ServiceApprovalStatus
+  publisherId?: string
+  publisherName?: string
+  certificateId?: string
+  fingerprintSha256?: string
+  expiresAt?: string
+  allowInsecureExecution: boolean
+  allowInsecureUpdates: boolean
+  insecureReason?: string
+  insecureUpdatedBy?: string
+  insecureUpdatedAt?: string
+}
+
+export type TrustCertificatesSnapshot = {
+  certificates: TrustCertificateRecord[]
+  serviceApprovals: ServiceTrustApprovalRecord[]
+  fallbackUsed: boolean
+  fallbackReason?: string
+}
+
 export type DashboardService = {
   id: string
   name: string
@@ -163,6 +226,7 @@ export type DashboardService = {
   setup?: ServiceSetupState
   access?: ServiceAccessState
   isolation?: ServiceIsolationStatus
+  trust?: ServiceTrustSummary
 }
 
 export type DashboardRuntime = {
