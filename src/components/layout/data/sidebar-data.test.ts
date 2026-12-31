@@ -21,6 +21,7 @@ describe('sidebar navigation data', () => {
       '/variables',
       '/network',
       '/security',
+      '/trust',
     ])
   })
 })

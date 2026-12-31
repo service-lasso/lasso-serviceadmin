@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
+  approveServiceTrust,
   buildServiceLogUrl,
   fetchAuditEvents,
   fetchDashboardService,
@@ -13,11 +14,14 @@ import {
   fetchServiceTelemetryPreview,
   fetchServices,
   fetchTelemetryPreview,
+  fetchTrustCertificates,
   hideInboxItem,
   markInboxItemsRead,
   markInboxRead,
+  revokePublisherTrust,
   runDashboardAction,
   unhideInboxItem,
+  updateServiceInsecurePolicy,
 } from './client'
 import {
   fetchRuntimeIdentity,
@@ -109,6 +113,8 @@ import type {
 
 const dashboardQueryKey = ['service-lasso-dashboard']
 
+const trustCertificatesQueryKey = [...dashboardQueryKey, 'trust-certificates']
+
 export function useDashboardSummary() {
   return useQuery({
     queryKey: dashboardQueryKey,
@@ -120,6 +126,89 @@ export function useServices() {
   return useQuery({
     queryKey: [...dashboardQueryKey, 'services'],
     queryFn: fetchServices,
+  })
+}
+
+export function useTrustCertificates() {
+  return useQuery({
+    queryKey: trustCertificatesQueryKey,
+    queryFn: fetchTrustCertificates,
+  })
+}
+
+function useInvalidateTrustQueries() {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: trustCertificatesQueryKey })
+    void queryClient.invalidateQueries({
+      queryKey: [...dashboardQueryKey, 'services'],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: dashboardQueryKey,
+      exact: true,
+    })
+  }
+}
+
+export function useApproveServiceTrust() {
+  const invalidate = useInvalidateTrustQueries()
+  return useMutation({
+    mutationFn: (variables: {
+      serviceId: string
+      publisherId?: string
+      fingerprintSha256?: string
+      payload?: { publisherId?: string; fingerprintSha256?: string }
+    }) =>
+      approveServiceTrust(
+        variables.serviceId,
+        variables.payload ?? {
+          publisherId: variables.publisherId,
+          fingerprintSha256: variables.fingerprintSha256,
+        }
+      ),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRevokePublisherTrust() {
+  const invalidate = useInvalidateTrustQueries()
+  return useMutation({
+    mutationFn: (variables: {
+      publisherId: string
+      reason?: string
+      payload?: { reason?: string }
+    }) =>
+      revokePublisherTrust(
+        variables.publisherId,
+        variables.payload ?? { reason: variables.reason }
+      ),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateServiceInsecurePolicy() {
+  const invalidate = useInvalidateTrustQueries()
+  return useMutation({
+    mutationFn: (variables: {
+      serviceId: string
+      allowInsecureExecution?: boolean
+      allowInsecureUpdates?: boolean
+      reason?: string
+      payload?: {
+        allowInsecureExecution: boolean
+        allowInsecureUpdates: boolean
+        reason: string
+      }
+    }) =>
+      updateServiceInsecurePolicy(
+        variables.serviceId,
+        variables.payload ?? {
+          allowInsecureExecution: Boolean(variables.allowInsecureExecution),
+          allowInsecureUpdates: Boolean(variables.allowInsecureUpdates),
+          reason: variables.reason ?? '',
+        }
+      ),
+    onSuccess: invalidate,
   })
 }
 

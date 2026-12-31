@@ -63,6 +63,7 @@ import { Route as AuthenticatedSettingsDisplayRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsNotificationsRouteImport } from './routes/_authenticated/settings/notifications'
 import { Route as AuthenticatedSettingsStartupRouteImport } from './routes/_authenticated/settings/startup'
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks/index'
+import { Route as AuthenticatedTrustIndexRouteImport } from './routes/_authenticated/trust/index'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users/index'
 import { Route as AuthenticatedVariablesIndexRouteImport } from './routes/_authenticated/variables/index'
 
@@ -371,6 +372,11 @@ const AuthenticatedTasksIndexRoute = AuthenticatedTasksIndexRouteImport.update({
   path: '/tasks/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTrustIndexRoute = AuthenticatedTrustIndexRouteImport.update({
+  id: '/trust/',
+  path: '/trust/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUsersIndexRoute = AuthenticatedUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -437,6 +443,7 @@ export interface FileRoutesByFullPath {
   '/services/': typeof AuthenticatedServicesIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
+  '/trust/': typeof AuthenticatedTrustIndexRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/variables/': typeof AuthenticatedVariablesIndexRoute
 }
@@ -493,6 +500,7 @@ export interface FileRoutesByTo {
   '/services': typeof AuthenticatedServicesIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
+  '/trust': typeof AuthenticatedTrustIndexRoute
   '/users': typeof AuthenticatedUsersIndexRoute
   '/variables': typeof AuthenticatedVariablesIndexRoute
 }
@@ -552,6 +560,7 @@ export interface FileRoutesById {
   '/_authenticated/services/': typeof AuthenticatedServicesIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
+  '/_authenticated/trust/': typeof AuthenticatedTrustIndexRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/variables/': typeof AuthenticatedVariablesIndexRoute
 }
@@ -611,6 +620,7 @@ export interface FileRouteTypes {
     | '/services/'
     | '/settings/'
     | '/tasks/'
+    | '/trust/'
     | '/users/'
     | '/variables/'
   fileRoutesByTo: FileRoutesByTo
@@ -667,6 +677,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/settings'
     | '/tasks'
+    | '/trust'
     | '/users'
     | '/variables'
   id:
@@ -725,6 +736,7 @@ export interface FileRouteTypes {
     | '/_authenticated/services/'
     | '/_authenticated/settings/'
     | '/_authenticated/tasks/'
+    | '/_authenticated/trust/'
     | '/_authenticated/users/'
     | '/_authenticated/variables/'
   fileRoutesById: FileRoutesById
@@ -1123,6 +1135,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTasksIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/trust/': {
+      id: '/_authenticated/trust/'
+      path: '/trust'
+      fullPath: '/trust/'
+      preLoaderRoute: typeof AuthenticatedTrustIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users/': {
       id: '/_authenticated/users/'
       path: '/users'
@@ -1203,6 +1222,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedServiceRoutesIndexRoute: typeof AuthenticatedServiceRoutesIndexRoute
   AuthenticatedServicesIndexRoute: typeof AuthenticatedServicesIndexRoute
   AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
+  AuthenticatedTrustIndexRoute: typeof AuthenticatedTrustIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedVariablesIndexRoute: typeof AuthenticatedVariablesIndexRoute
 }
@@ -1260,6 +1280,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedServiceRoutesIndexRoute: AuthenticatedServiceRoutesIndexRoute,
   AuthenticatedServicesIndexRoute: AuthenticatedServicesIndexRoute,
   AuthenticatedTasksIndexRoute: AuthenticatedTasksIndexRoute,
+  AuthenticatedTrustIndexRoute: AuthenticatedTrustIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedVariablesIndexRoute: AuthenticatedVariablesIndexRoute,
 }

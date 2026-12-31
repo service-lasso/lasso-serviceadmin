@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   Blocks,
   BookKey,
   Boxes,
@@ -93,6 +94,11 @@ export const sidebarData: SidebarData = {
           title: 'Security',
           url: '/security',
           icon: ShieldCheck,
+        },
+        {
+          title: 'Trust & Certificates',
+          url: '/trust',
+          icon: BadgeCheck,
         },
       ],
     },

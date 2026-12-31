@@ -35,6 +35,14 @@ import {
   isServiceAdminStubModeEnabled,
   normalizeRuntimeServiceAction,
 } from './stub'
+import {
+  approveStubServiceTrust,
+  fetchStubTrustCertificates,
+  parseLegacyCertificatesPayload,
+  parseTrustCertificatesPayload,
+  revokeStubPublisherTrust,
+  updateStubServiceInsecurePolicy,
+} from './trust'
 import type {
   AuditEventsFilters,
   AuditEventsResponse,
@@ -53,6 +61,7 @@ import type {
   ServiceLogType,
   ServiceTelemetryPreview,
   TelemetryPreview,
+  TrustCertificatesSnapshot,
 } from './types'
 
 type DashboardSummaryResponse = {
@@ -369,6 +378,163 @@ export async function fetchAuditEvents(filters: AuditEventsFilters = {}) {
   }
 
   return fetchRuntimeAuditEvents(filters)
+}
+
+async function requestTrustEndpoint(pathname: string, init?: RequestInit) {
+  try {
+    return await fetch(
+      buildApiUrl(pathname),
+      withLocalOperatorRequestInit(init)
+    )
+  } catch (error) {
+    const message =
+      error instanceof Error && error.message.trim()
+        ? error.message.trim()
+        : 'network request failed'
+    throw new Error(
+      `Service Lasso trust API request to ${pathname} failed: ${message}`,
+      { cause: error }
+    )
+  }
+}
+
+async function readTrustErrorSuffix(response: Response) {
+  const contentType = response.headers.get('content-type') ?? ''
+  const body = await readResponseBody(response, contentType)
+  const bodyMessage =
+    typeof body === 'string' && body.trim()
+      ? body.trim()
+      : readApiErrorMessage(body)
+  return bodyMessage ? `: ${bodyMessage}` : '.'
+}
+
+async function readTrustJson(response: Response, label: string) {
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    throw new Error(`${label} returned non-JSON content.`)
+  }
+  try {
+    return (await response.json()) as unknown
+  } catch {
+    throw new Error(`${label} returned invalid JSON.`)
+  }
+}
+
+async function mutateTrustEndpoint(
+  pathname: string,
+  body: Record<string, unknown>,
+  label: string
+) {
+  const response = await requestTrustEndpoint(pathname, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    const suffix = await readTrustErrorSuffix(response)
+    throw new Error(`${label} returned ${response.status}${suffix}`)
+  }
+
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return null
+  }
+
+  try {
+    return (await response.json()) as unknown
+  } catch {
+    return null
+  }
+}
+
+export async function fetchTrustCertificates(): Promise<TrustCertificatesSnapshot> {
+  if (isServiceAdminStubModeEnabled()) {
+    return fetchStubTrustCertificates()
+  }
+
+  const primaryPath = '/api/v1/trust/certificates'
+  const primary = await requestTrustEndpoint(primaryPath)
+
+  if (primary.status === 404 || primary.status === 501) {
+    const legacyPath = '/api/v1/certificates'
+    const fallbackReason = `Trust API ${primaryPath} is unavailable on this Core version (HTTP ${primary.status}); showing legacy ${legacyPath} data. Service approval status may be incomplete.`
+    const legacy = await requestTrustEndpoint(legacyPath)
+
+    if (!legacy.ok) {
+      const suffix = await readTrustErrorSuffix(legacy)
+      throw new Error(
+        `Service Lasso trust API unavailable: ${primaryPath} returned ${primary.status} and ${legacyPath} returned ${legacy.status}${suffix}`
+      )
+    }
+
+    const payload = await readTrustJson(
+      legacy,
+      'Service Lasso legacy certificates API'
+    )
+    return parseLegacyCertificatesPayload(payload, { fallbackReason })
+  }
+
+  if (!primary.ok) {
+    const suffix = await readTrustErrorSuffix(primary)
+    throw new Error(
+      `Service Lasso trust API returned ${primary.status}${suffix}`
+    )
+  }
+
+  const payload = await readTrustJson(primary, 'Service Lasso trust API')
+  return parseTrustCertificatesPayload(payload)
+}
+
+export async function approveServiceTrust(
+  serviceId: string,
+  payload?: { publisherId?: string; fingerprintSha256?: string }
+) {
+  if (isServiceAdminStubModeEnabled()) {
+    return approveStubServiceTrust(serviceId, payload)
+  }
+
+  return mutateTrustEndpoint(
+    `/api/v1/trust/services/${encodeURIComponent(serviceId)}/approve`,
+    payload ?? {},
+    'Service Lasso service trust approval API'
+  )
+}
+
+export async function revokePublisherTrust(
+  publisherId: string,
+  payload?: { reason?: string }
+) {
+  if (isServiceAdminStubModeEnabled()) {
+    return revokeStubPublisherTrust(publisherId, payload)
+  }
+
+  return mutateTrustEndpoint(
+    `/api/v1/trust/publishers/${encodeURIComponent(publisherId)}/revoke`,
+    payload ?? {},
+    'Service Lasso publisher trust revocation API'
+  )
+}
+
+export async function updateServiceInsecurePolicy(
+  serviceId: string,
+  payload: {
+    allowInsecureExecution: boolean
+    allowInsecureUpdates: boolean
+    reason: string
+  }
+) {
+  if (isServiceAdminStubModeEnabled()) {
+    return updateStubServiceInsecurePolicy(serviceId, payload)
+  }
+
+  return mutateTrustEndpoint(
+    `/api/v1/trust/services/${encodeURIComponent(serviceId)}/insecure`,
+    payload,
+    'Service Lasso service insecure policy API'
+  )
 }
 
 function buildInboxQueryString(query: InboxQuery = {}) {

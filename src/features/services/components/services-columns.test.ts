@@ -1,5 +1,11 @@
+import { createElement } from 'react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DashboardService } from '@/lib/service-lasso-dashboard/types'
+import {
+  ServiceApprovalBadge,
+  serviceTrustNeedsAttention,
+} from '@/components/service-approval-status'
 import {
   hasLifecycleAction,
   isLifecycleActionEnabled,
@@ -90,5 +96,62 @@ describe('services table lifecycle controls', () => {
 
     expect(isLifecycleActionEnabled(stoppedUninstalled, 'start')).toBe(true)
     expect(isLifecycleActionEnabled(stoppedUninstalled, 'stop')).toBe(false)
+  })
+})
+
+describe('services table trust approval badges', () => {
+  it('renders awaiting approval, insecure override, and revoked badges on service rows', () => {
+    const { rerender } = render(
+      createElement(ServiceApprovalBadge, { status: 'awaiting_approval' })
+    )
+    expect(screen.getByText('Awaiting Approval')).toBeVisible()
+
+    rerender(
+      createElement(ServiceApprovalBadge, { status: 'insecure_override' })
+    )
+    expect(screen.getByText('Insecure')).toBeVisible()
+
+    rerender(
+      createElement(ServiceApprovalBadge, {
+        status: 'approved',
+        allowInsecureUpdates: true,
+        reason: 'manual update window',
+      })
+    )
+    expect(screen.getByText('Insecure')).toBeVisible()
+
+    rerender(createElement(ServiceApprovalBadge, { status: 'revoked' }))
+    expect(screen.getByText('Revoked')).toBeVisible()
+  })
+
+  it('flags service trust states that need operator attention', () => {
+    expect(
+      serviceTrustNeedsAttention({
+        approvalStatus: 'awaiting_approval',
+        allowInsecureExecution: false,
+        allowInsecureUpdates: false,
+      })
+    ).toBe(true)
+    expect(
+      serviceTrustNeedsAttention({
+        approvalStatus: 'approved',
+        allowInsecureExecution: false,
+        allowInsecureUpdates: false,
+      })
+    ).toBe(false)
+    expect(
+      serviceTrustNeedsAttention({
+        approvalStatus: 'approved',
+        allowInsecureExecution: false,
+        allowInsecureUpdates: true,
+      })
+    ).toBe(true)
+    expect(
+      serviceTrustNeedsAttention({
+        approvalStatus: 'revoked',
+        allowInsecureExecution: false,
+        allowInsecureUpdates: false,
+      })
+    ).toBe(true)
   })
 })

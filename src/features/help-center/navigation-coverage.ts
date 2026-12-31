@@ -63,6 +63,15 @@ export const helpCenterNavigationCoverage: HelpCenterNavigationCoverage[] = [
     articleId: 'help/security-and-access-operator-guide.md',
   },
   {
+    route: '/trust',
+    exception: {
+      kind: 'article-planned',
+      issue: 'service-lasso/lasso-serviceadmin#788',
+      reason:
+        'Trust and certificate approval operator guide is planned as a dedicated Core help article.',
+    },
+  },
+  {
     route: '/operations/telemetry',
     articleId: 'help/operations-telemetry-operator-guide.md',
   },
