@@ -218,16 +218,11 @@ function makeSnapshot(): TrustCertificatesSnapshot {
 
 function legacyCertificatePayload() {
   return {
-    certificates: [
-      {
-        id: 'legacy-core-cert',
-        name: 'Legacy Core Publisher Cert',
-        fingerprint: fingerprint('9'),
-        scope: ['services/*'],
-        expiresAt: isoAt(120),
-        status: 'active',
-      },
-    ],
+    data: {
+      rows: [
+        { kind: 'authority', status: 'valid', days: 42, algorithm: 'RSA' },
+      ],
+    },
   }
 }
 
@@ -593,7 +588,7 @@ describe('Trust & Certificates page', () => {
     expect(
       screen.getByText(/\/api\/v1\/trust\/certificates is unavailable/i)
     ).toBeVisible()
-    expect(screen.getByText('Legacy Core Publisher Cert')).toBeVisible()
+    expect(screen.getByText(/authority — valid — 42 days — RSA/)).toBeVisible()
     expect(
       request.mock.calls.some(([url]) =>
         String(url).includes('/api/operator/v2/certificates')

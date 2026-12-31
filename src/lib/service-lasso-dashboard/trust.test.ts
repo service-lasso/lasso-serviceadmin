@@ -11,6 +11,7 @@ import {
   createTrustCertificatesStubSnapshot,
   formatTruncatedFingerprint,
   parseLegacyCertificatesPayload,
+  parseOperatorCertificatesPayload,
   parseTrustCertificatesPayload,
   resetTrustStubStateForTests,
 } from './trust'
@@ -198,15 +199,16 @@ describe('trust certificate helpers', () => {
         .mockResolvedValueOnce(jsonResponse({ message: 'missing' }, status))
         .mockResolvedValueOnce(
           jsonResponse({
-            certificates: [
-              {
-                id: 'legacy-cert',
-                name: 'Legacy Cert',
-                fingerprint: 'AB'.repeat(32),
-                expiresAt: '2027-12-31T00:00:00.000Z',
-                status: 'active',
-              },
-            ],
+            data: {
+              rows: [
+                {
+                  kind: 'authority',
+                  status: 'valid',
+                  days: 42,
+                  algorithm: 'RSA',
+                },
+              ],
+            },
           })
         )
 
@@ -215,7 +217,9 @@ describe('trust certificate helpers', () => {
       expect(snapshot.fallbackUsed).toBe(true)
       expect(snapshot.fallbackReason).toContain('/api/v1/trust/certificates')
       expect(snapshot.fallbackReason).toContain('/api/operator/v2/certificates')
-      expect(snapshot.certificates[0].source).toBe('legacy_certificates_api')
+      expect(snapshot.legacyPublicCertificates).toEqual([
+        { kind: 'authority', status: 'valid', days: 42, algorithm: 'RSA' },
+      ])
       expect(String(fetchMock.mock.calls[0][0])).toContain(
         '/api/v1/trust/certificates'
       )
@@ -267,6 +271,19 @@ describe('trust certificate helpers', () => {
     expect(String(fetchMock.mock.calls[1][0])).toContain(
       '/api/v1/trust/services'
     )
+  })
+
+  it('accepts an empty v2 public inventory and rejects malformed rows', () => {
+    expect(
+      parseOperatorCertificatesPayload({ data: { rows: [] } }, 'fallback')
+        .legacyPublicCertificates
+    ).toEqual([])
+    expect(() =>
+      parseOperatorCertificatesPayload(
+        { data: { rows: [{ kind: 'leaf' }] } },
+        'fallback'
+      )
+    ).toThrow(/malformed row/)
   })
 
   it('surfaces service inventory errors instead of treating them as empty', async () => {

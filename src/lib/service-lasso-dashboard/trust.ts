@@ -499,6 +499,44 @@ export function parseTrustServicesPayload(
   )
 }
 
+export function parseOperatorCertificatesPayload(
+  payload: unknown,
+  fallbackReason: string
+): TrustCertificatesSnapshot {
+  const root =
+    isRecord(payload) && isRecord(payload.data) ? payload.data : payload
+  if (!isRecord(root) || !Array.isArray(root.rows))
+    throw new Error(
+      'Invalid operator certificates response: rows must be an array.'
+    )
+  const rows = root.rows.map((row) => {
+    if (
+      !isRecord(row) ||
+      typeof row.kind !== 'string' ||
+      typeof row.status !== 'string' ||
+      !(
+        row.days === null ||
+        (typeof row.days === 'number' && Number.isFinite(row.days))
+      ) ||
+      !(row.algorithm === null || typeof row.algorithm === 'string')
+    )
+      throw new Error('Invalid operator certificates response: malformed row.')
+    return {
+      kind: row.kind,
+      status: row.status,
+      days: row.days as number | null,
+      algorithm: row.algorithm as string | null,
+    }
+  })
+  return {
+    certificates: [],
+    serviceApprovals: [],
+    legacyPublicCertificates: rows,
+    fallbackUsed: true,
+    fallbackReason,
+  }
+}
+
 export function parseLegacyCertificatesPayload(
   payload: unknown,
   options: { now?: Date; fallbackReason?: string } = {}

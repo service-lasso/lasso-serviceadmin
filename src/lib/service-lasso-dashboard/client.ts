@@ -38,7 +38,7 @@ import {
 import {
   approveStubServiceTrust,
   fetchStubTrustCertificates,
-  parseLegacyCertificatesPayload,
+  parseOperatorCertificatesPayload,
   parseTrustCertificatesPayload,
   parseTrustServicesPayload,
   revokeStubPublisherTrust,
@@ -475,7 +475,7 @@ export async function fetchTrustCertificates(): Promise<TrustCertificatesSnapsho
       legacy,
       'Service Lasso legacy certificates API'
     )
-    return parseLegacyCertificatesPayload(payload, { fallbackReason })
+    return parseOperatorCertificatesPayload(payload, fallbackReason)
   }
 
   if (!primary.ok) {
