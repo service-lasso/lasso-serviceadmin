@@ -129,6 +129,7 @@ function ServiceCard({ service }: { service: DashboardService }) {
   }
   const lastStart = formatOperatorInstant(service.runtimeHealth.lastRestartAt)
   const listen = primaryListenPort(service)
+  const trustNeedsAttention = serviceTrustNeedsAttention(service.trust)
 
   return (
     <div
@@ -156,10 +157,16 @@ function ServiceCard({ service }: { service: DashboardService }) {
                 .join(' · ') || 'No last start or listen port'}
             </p>
           </div>
-          <div className='flex flex-wrap items-center justify-end gap-2'>
+          <div
+            className={
+              trustNeedsAttention
+                ? 'flex flex-wrap items-center justify-end gap-2'
+                : 'flex items-center gap-2'
+            }
+          >
             <FavoriteToggle service={service} />
             <StatusBadge status={service.status} />
-            {serviceTrustNeedsAttention(service.trust) ? (
+            {trustNeedsAttention ? (
               <ServiceApprovalBadge
                 status={service.trust?.approvalStatus}
                 allowInsecureExecution={service.trust?.allowInsecureExecution}
