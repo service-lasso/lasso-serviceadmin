@@ -40,6 +40,7 @@ import {
   fetchStubTrustCertificates,
   parseLegacyCertificatesPayload,
   parseTrustCertificatesPayload,
+  parseTrustServicesPayload,
   revokeStubPublisherTrust,
   updateStubServiceInsecurePolicy,
 } from './trust'
@@ -485,7 +486,18 @@ export async function fetchTrustCertificates(): Promise<TrustCertificatesSnapsho
   }
 
   const payload = await readTrustJson(primary, 'Service Lasso trust API')
-  return parseTrustCertificatesPayload(payload)
+  const snapshot = parseTrustCertificatesPayload(payload)
+  const services = await requestTrustEndpoint('/api/v1/trust/services')
+  if (!services.ok) {
+    const suffix = await readTrustErrorSuffix(services)
+    throw new Error(
+      `Service Lasso trust services API returned ${services.status}${suffix}`
+    )
+  }
+  snapshot.serviceApprovals = parseTrustServicesPayload(
+    await readTrustJson(services, 'Service Lasso trust services API')
+  )
+  return snapshot
 }
 
 export async function approveServiceTrust(

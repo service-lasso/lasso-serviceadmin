@@ -225,6 +225,63 @@ describe('trust certificate helpers', () => {
     }
   })
 
+  it('loads the separate Core inventories and maps Core publisher and service fields', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          certificates: [
+            {
+              id: 'acme',
+              kind: 'publisher',
+              fingerprint: 'ab'.repeat(32),
+              expiresAt: '2028-01-01T00:00:00Z',
+            },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          services: [
+            {
+              serviceId: 'svc',
+              approvalStatus: 'awaiting_approval',
+              publisherId: 'acme',
+              certFingerprint: 'ab'.repeat(32),
+              certExpiresAt: '2028-01-01T00:00:00Z',
+              allowInsecureExecution: false,
+              allowInsecureUpdates: false,
+            },
+          ],
+        })
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const snapshot = await fetchTrustCertificates()
+    expect(snapshot.certificates[0].publisherId).toBe('acme')
+    expect(snapshot.serviceApprovals[0]).toMatchObject({
+      serviceId: 'svc',
+      status: 'awaiting_approval',
+      fingerprintSha256: 'ab'.repeat(32),
+      expiresAt: '2028-01-01T00:00:00Z',
+    })
+    expect(String(fetchMock.mock.calls[1][0])).toContain(
+      '/api/v1/trust/services'
+    )
+  })
+
+  it('surfaces service inventory errors instead of treating them as empty', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse({ certificates: [] }))
+        .mockResolvedValueOnce(jsonResponse({}, 500))
+    )
+    await expect(fetchTrustCertificates()).rejects.toThrow(
+      /trust services API returned 500/
+    )
+  })
+
   it('does not swallow non-fallback trust API 500 errors', async () => {
     const fetchMock = vi
       .fn()

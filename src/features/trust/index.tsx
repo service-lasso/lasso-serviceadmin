@@ -101,6 +101,13 @@ export function Trust() {
   const confirmApprove = async () => {
     const target = approveTarget
     if (!target) return
+    if (!target.publisherId || !target.fingerprintSha256) {
+      setApproveTarget(null)
+      setMutationError(
+        'Publisher identity or fingerprint is unavailable. Trust was not changed.'
+      )
+      return
+    }
     setMutationError(null)
     try {
       await approveMutation.mutateAsync({

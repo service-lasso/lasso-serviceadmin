@@ -241,7 +241,11 @@ function installFetchMock() {
         if (legacyMode) {
           return jsonResponse({ message: 'not found' }, 404)
         }
-        return jsonResponse(state)
+        return jsonResponse({ certificates: state.certificates })
+      }
+
+      if (url.endsWith('/api/v1/trust/services') && method === 'GET') {
+        return jsonResponse({ services: state.serviceApprovals })
       }
 
       if (url.includes('/api/v1/certificates')) {
@@ -400,6 +404,32 @@ describe('Trust & Certificates page', () => {
     await user.click(screen.getByRole('button', { name: 'All' }))
     await user.click(screen.getByRole('tab', { name: 'All' }))
     expect(screen.getByText('Vault TLS Root CA')).toBeVisible()
+  })
+
+  it('does not approve when the displayed publisher fingerprint is unavailable', async () => {
+    state.serviceApprovals[1].fingerprintSha256 = undefined
+    const user = userEvent.setup()
+    await renderRoute('/trust', { stubData: false })
+    await screen.findByText('Echo Service')
+    await user.click(
+      screen.getByRole('button', { name: 'Approve Echo Service' })
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Approve service' })
+    )
+    expect(
+      await screen.findByText(
+        /Publisher identity or fingerprint is unavailable/
+      )
+    ).toBeVisible()
+    expect(
+      request.mock.calls.some(
+        ([url, init]) =>
+          String(url).includes('/echo-service/approve') &&
+          init?.method === 'POST'
+      )
+    ).toBe(false)
   })
 
   it('approves a pending service after confirmation and updates its state', async () => {

@@ -63,3 +63,5 @@ RC-005 entire parent output lifetime: address distinct Adminadc15/Core66f45 SOUR
 - #758 in_progress — SPEC-758 PRU-1..5, pinned operator release check and confirmed installation in service details.
 
 - #760 in_progress — SPEC-760 PRB-1..5, actual browser install journey with full real default stack.
+
+- Admin #791: restore Core trust inventory and publisher identity parity; SPEC-791 TI-1 through TI-3.
