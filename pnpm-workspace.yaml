@@ -17,5 +17,5 @@ overrides:
   picomatch: 2.3.2
   smol-toml: 1.9.1
   'cross-spawn@7': 7.1.2
-  'ws@7': 7.5.15
+  'ws@7': 7.5.16
   'qs@6': 6.17.1
