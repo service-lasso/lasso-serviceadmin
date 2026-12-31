@@ -273,12 +273,12 @@ function installFetchMock() {
         if (record) {
           const body = JSON.parse(String(init?.body ?? '{}')) as {
             publisherId?: string
-            fingerprintSha256?: string
+            fingerprint?: string
           }
           record.status = 'approved'
           if (body.publisherId) record.publisherId = body.publisherId
-          if (body.fingerprintSha256) {
-            record.fingerprintSha256 = body.fingerprintSha256
+          if (body.fingerprint) {
+            record.fingerprintSha256 = body.fingerprint
           }
         }
         return jsonResponse({ ok: true })
@@ -462,7 +462,7 @@ describe('Trust & Certificates page', () => {
       expect(approveCall).toBeDefined()
       expect(JSON.parse(String(approveCall?.[1]?.body))).toMatchObject({
         publisherId: 'acme-analytics',
-        fingerprintSha256: fingerprint('b'),
+        fingerprint: fingerprint('b'),
       })
     })
 

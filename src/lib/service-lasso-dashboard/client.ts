@@ -510,7 +510,12 @@ export async function approveServiceTrust(
 
   return mutateTrustEndpoint(
     `/api/v1/trust/services/${encodeURIComponent(serviceId)}/approve`,
-    payload ?? {},
+    payload
+      ? {
+          publisherId: payload.publisherId,
+          fingerprint: payload.fingerprintSha256,
+        }
+      : {},
     'Service Lasso service trust approval API'
   )
 }

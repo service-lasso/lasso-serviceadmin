@@ -346,7 +346,7 @@ describe('trust certificate helpers', () => {
       method: 'POST',
       body: JSON.stringify({
         publisherId: 'acme',
-        fingerprintSha256: 'ab'.repeat(32),
+        fingerprint: 'ab'.repeat(32),
       }),
     })
 
