@@ -248,7 +248,7 @@ function installFetchMock() {
         return jsonResponse({ services: state.serviceApprovals })
       }
 
-      if (url.includes('/api/v1/certificates')) {
+      if (url.includes('/api/operator/v2/certificates')) {
         if (legacyMode) {
           return jsonResponse(legacyCertificatePayload())
         }
@@ -596,7 +596,7 @@ describe('Trust & Certificates page', () => {
     expect(screen.getByText('Legacy Core Publisher Cert')).toBeVisible()
     expect(
       request.mock.calls.some(([url]) =>
-        String(url).includes('/api/v1/certificates')
+        String(url).includes('/api/operator/v2/certificates')
       )
     ).toBe(true)
   })

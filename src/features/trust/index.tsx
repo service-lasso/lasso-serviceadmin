@@ -275,7 +275,7 @@ export function Trust() {
                 <AlertTitle>Legacy certificates API in use</AlertTitle>
                 <AlertDescription>
                   {trustQuery.data.fallbackReason ??
-                    'Core does not expose /api/v1/trust/certificates; showing legacy /api/v1/certificates data.'}
+                    'Core does not expose /api/v1/trust/certificates; showing legacy /api/operator/v2/certificates data.'}
                 </AlertDescription>
               </Alert>
             ) : null}

@@ -214,13 +214,13 @@ describe('trust certificate helpers', () => {
 
       expect(snapshot.fallbackUsed).toBe(true)
       expect(snapshot.fallbackReason).toContain('/api/v1/trust/certificates')
-      expect(snapshot.fallbackReason).toContain('/api/v1/certificates')
+      expect(snapshot.fallbackReason).toContain('/api/operator/v2/certificates')
       expect(snapshot.certificates[0].source).toBe('legacy_certificates_api')
       expect(String(fetchMock.mock.calls[0][0])).toContain(
         '/api/v1/trust/certificates'
       )
       expect(String(fetchMock.mock.calls[1][0])).toContain(
-        '/api/v1/certificates'
+        '/api/operator/v2/certificates'
       )
     }
   })
@@ -304,7 +304,7 @@ describe('trust certificate helpers', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(fetchTrustCertificates()).rejects.toThrow(
-      /\/api\/v1\/trust\/certificates returned 404.*\/api\/v1\/certificates returned 403: forbidden/i
+      /\/api\/v1\/trust\/certificates returned 404.*\/api\/operator\/v2\/certificates returned 403: forbidden/i
     )
   })
 

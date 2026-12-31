@@ -460,7 +460,7 @@ export async function fetchTrustCertificates(): Promise<TrustCertificatesSnapsho
   const primary = await requestTrustEndpoint(primaryPath)
 
   if (primary.status === 404 || primary.status === 501) {
-    const legacyPath = '/api/v1/certificates'
+    const legacyPath = '/api/operator/v2/certificates'
     const fallbackReason = `Trust API ${primaryPath} is unavailable on this Core version (HTTP ${primary.status}); showing legacy ${legacyPath} data. Service approval status may be incomplete.`
     const legacy = await requestTrustEndpoint(legacyPath)
 
